@@ -1,0 +1,106 @@
+# AVISO DO CRM: publica ou remove o aviso que aparece no topo do CRM e na página de status.
+#
+# Como usar: Actions → "Aviso do CRM" → Run workflow (no computador ou no app GitHub Mobile).
+# Passo a passo e mensagens prontas no README.md.
+#
+# Este repositório é PÚBLICO: o aviso nunca leva nome de cliente, número de proposta ou
+# detalhe interno. Só texto genérico.
+#
+# Por que publicar a página aqui dentro, e não pelo "Deploy from a branch": commit feito pelo
+# GITHUB_TOKEN de um workflow NÃO dispara a publicação do GitHub Pages (documentação do
+# GitHub). Por isso o mesmo workflow grava o arquivo, guarda o commit (o histórico de quem
+# publicou o quê) e publica a pasta site/. Settings → Pages → Source tem de estar em
+# "GitHub Actions".
+name: Aviso do CRM
+
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: 'O que fazer'
+        type: choice
+        options: [publicar, remover]
+        default: publicar
+      onde:
+        description: 'Em qual sistema (vmb = CRM da VMB; plataforma = corretores)'
+        type: choice
+        options: [vmb, plataforma, as-duas]
+        default: vmb
+      tipo:
+        description: 'Tipo do aviso (só vale para publicar)'
+        type: choice
+        options: [instabilidade, manutencao, resolvido, informativo]
+        default: instabilidade
+      titulo:
+        description: 'Título curto, até 120 letras (opcional)'
+        type: string
+        required: false
+      mensagem:
+        description: 'O que as pessoas precisam saber, até 600 letras (obrigatória para publicar). Nunca dado de cliente: o repositório é público.'
+        type: string
+        required: false
+      horas:
+        description: 'O aviso some sozinho depois de quantas horas (0 = só some ao remover)'
+        type: string
+        default: '12'
+  # Quem editar a página (site/) à mão também publica.
+  push:
+    branches: [main]
+    paths: ['site/**']
+
+permissions:
+  contents: write # guardar o aviso no histórico
+  pages: write # publicar no GitHub Pages
+  id-token: write # exigido pela publicação do Pages
+
+# Dois cliques ao mesmo tempo não se atropelam: o segundo espera o primeiro terminar.
+concurrency:
+  group: aviso-do-crm
+  cancel-in-progress: false
+
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Gravar o aviso
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ACAO: ${{ inputs.acao }}
+          ONDE: ${{ inputs.onde }}
+          TIPO: ${{ inputs.tipo }}
+          TITULO: ${{ inputs.titulo }}
+          MENSAGEM: ${{ inputs.mensagem }}
+          HORAS: ${{ inputs.horas }}
+        run: bash scripts/gravar-aviso.sh
+
+      - name: Guardar no histórico
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ACAO: ${{ inputs.acao }}
+          ONDE: ${{ inputs.onde }}
+        run: |
+          git config user.name "aviso-do-crm"
+          git config user.email "aviso-do-crm@users.noreply.github.com"
+          git add site/
+          if git diff --cached --quiet; then
+            echo "Nada mudou nos arquivos."
+          else
+            git commit -m "Aviso: $ACAO ($ONDE)"
+            git push
+          fi
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Publicar a página
+        id: publicacao
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Status do sistema</title>
+  <!--
+    PÁGINA DE STATUS DO CRM. Fica no GitHub Pages, fora do Supabase e da Cloudflare: continua no ar
+    quando o CRM cai. Lê o mesmo arquivo que o banner do CRM (vmb.json ou plataforma.json, pelo
+    ?onde=) e segue a mesma regra: aviso inativo, vencido ou malformado = "funcionando normalmente".
+    Todo texto entra por textContent, nunca por innerHTML.
+  -->
+  <style>
+    :root {
+      --fundo: #f6f7f9; --cartao: #ffffff; --tinta: #080b10; --apagado: #5b6472; --borda: #e2e5ea;
+      --ok: #157347; --ruim: #b42318; --atencao: #b54708; --destaque: #0b6e99;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fundo: #080b10; --cartao: #11161e; --tinta: #f2f4f7; --apagado: #a3acb9; --borda: #263040;
+        --ok: #4ade80; --ruim: #f87171; --atencao: #fbbf24; --destaque: #38bdf8;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100svh; background: var(--fundo); color: var(--tinta);
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px;
+    }
+    main { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 16px; }
+    h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.01em; }
+    .sobre { color: var(--apagado); font-size: 0.9rem; margin: 4px 0 0; }
+    .cartao {
+      background: var(--cartao); border: 1px solid var(--borda); border-radius: 20px;
+      padding: 20px 22px; display: flex; gap: 14px; align-items: flex-start;
+    }
+    .marca { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 6px; background: var(--ok); }
+    .cartao[data-tom="ruim"] .marca { background: var(--ruim); }
+    .cartao[data-tom="atencao"] .marca { background: var(--atencao); }
+    .cartao[data-tom="destaque"] .marca { background: var(--destaque); }
+    .rotulo { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--apagado); margin: 0; }
+    .titulo { font-size: 1.15rem; font-weight: 650; margin: 2px 0 6px; }
+    .mensagem { margin: 0; white-space: pre-line; }
+    .quando { color: var(--apagado); font-size: 0.85rem; margin: 10px 0 0; }
+    .rodape { color: var(--apagado); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="nome">Status do sistema</h1>
+      <p class="sobre">Esta página fica fora do sistema e continua no ar mesmo quando ele cai.</p>
+    </header>
+
+    <section class="cartao" id="cartao" data-tom="ok" role="status" aria-live="polite">
+      <span class="marca" aria-hidden="true"></span>
+      <div>
+        <p class="rotulo" id="rotulo">Verificando…</p>
+        <p class="titulo" id="titulo"></p>
+        <p class="mensagem" id="mensagem"></p>
+        <p class="quando" id="quando"></p>
+      </div>
+    </section>
+
+    <p class="rodape" id="conferido"></p>
+  </main>
+
+  <script>
+    'use strict'
+    // As mesmas regras de src/app/avisoDoSistema.ts, no CRM. Mudou uma, mude a outra.
+    var TIPOS = {
+      instabilidade: { rotulo: 'Instabilidade', tom: 'ruim', titulo: 'Instabilidade no sistema' },
+      manutencao: { rotulo: 'Manutenção programada', tom: 'atencao', titulo: 'Manutenção programada' },
+      resolvido: { rotulo: 'Resolvido', tom: 'ok', titulo: 'O sistema voltou ao normal' },
+      informativo: { rotulo: 'Aviso', tom: 'destaque', titulo: 'Aviso da equipe' },
+    }
+    var SISTEMAS = { vmb: 'CRM VMB', plataforma: 'Plataforma VMB' }
+
+    var parametro = new URLSearchParams(location.search).get('onde')
+    var onde = SISTEMAS[parametro] ? parametro : 'vmb'
+    document.getElementById('nome').textContent = 'Status · ' + SISTEMAS[onde]
+    document.title = 'Status · ' + SISTEMAS[onde]
+
+    function lerAviso(bruto, agora) {
+      if (!bruto || typeof bruto !== 'object' || bruto.ativo !== true) return null
+      var tipo = TIPOS[bruto.tipo]
+      if (!tipo || typeof bruto.id !== 'string' || !bruto.id.trim()) return null
+      var mensagem = typeof bruto.mensagem === 'string' ? bruto.mensagem.trim() : ''
+      if (!mensagem) return null
+      if (bruto.expira_em != null) {
+        var fim = Date.parse(bruto.expira_em)
+        if (isNaN(fim) || fim <= agora.getTime()) return null
+      }
+      var titulo = typeof bruto.titulo === 'string' && bruto.titulo.trim() ? bruto.titulo.trim() : tipo.titulo
+      return { tipo: tipo, titulo: titulo, mensagem: mensagem, publicado: Date.parse(bruto.publicado_em) }
+    }
+
+    function hora(ms) {
+      return new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    }
+
+    function mostrar(aviso) {
+      var cartao = document.getElementById('cartao')
+      if (!aviso) {
+        cartao.dataset.tom = 'ok'
+        document.getElementById('rotulo').textContent = 'Tudo certo'
+        document.getElementById('titulo').textContent = 'O sistema está funcionando normalmente'
+        document.getElementById('mensagem').textContent = 'Nenhum aviso da equipe no momento.'
+        document.getElementById('quando').textContent = ''
+        return
+      }
+      cartao.dataset.tom = aviso.tipo.tom
+      document.getElementById('rotulo').textContent = aviso.tipo.rotulo
+      document.getElementById('titulo').textContent = aviso.titulo
+      document.getElementById('mensagem').textContent = aviso.mensagem
+      document.getElementById('quando').textContent = isNaN(aviso.publicado) ? '' : 'Publicado em ' + hora(aviso.publicado)
+    }
+
+    function conferir() {
+      var agora = new Date()
+      fetch(onde + '.json?t=' + Math.floor(agora.getTime() / 60000), { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+        .then(function (dados) {
+          mostrar(lerAviso(dados, agora))
+          document.getElementById('conferido').textContent = 'Conferido às ' + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '. A página se atualiza a cada minuto.'
+        })
+        .catch(function () {
+          document.getElementById('conferido').textContent = 'Não consegui conferir agora. Tentando de novo em um minuto.'
+        })
+    }
+
+    conferir()
+    setInterval(conferir, 60000)
+  </script>
+</body>
+</html>
