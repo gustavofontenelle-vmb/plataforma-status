@@ -48,23 +48,26 @@ on:
     branches: [main]
     paths: ['site/**']
 
-permissions:
-  contents: write # guardar o aviso no histórico
-  pages: write # publicar no GitHub Pages
-  id-token: write # exigido pela publicação do Pages
+# Cada job pede só o que usa (abaixo). Aqui, nada.
+permissions: {}
 
 # Dois cliques ao mesmo tempo não se atropelam: o segundo espera o primeiro terminar.
 concurrency:
   group: aviso-do-crm
   cancel-in-progress: false
 
+# DOIS JOBS, e não um (03/12/2026). Com o "gravar" e o "publicar" no mesmo job, a publicação
+# falhou uma vez com "No artifacts named github-pages were found" logo depois de o arquivo subir:
+# ela procurou antes de o GitHub registrar o pacote. A documentação do deploy-pages recomenda o
+# job separado, e o "needs" garante que o pacote já está completo quando a publicação começa.
+# A publicação ainda tenta DUAS vezes, com 30 segundos entre elas, porque essa busca às vezes
+# falha por instabilidade do próprio GitHub.
 jobs:
-  aviso:
+  gravar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.publicacao.outputs.page_url }}
+    timeout-minutes: 5
+    permissions:
+      contents: write # guardar o aviso no histórico
     steps:
       - uses: actions/checkout@v6
 
@@ -101,6 +104,27 @@ jobs:
         with:
           path: site
 
+  publicar:
+    needs: gravar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # publicar no GitHub Pages
+      id-token: write # exigido pela publicação do Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url || steps.segunda.outputs.page_url }}
+    steps:
       - name: Publicar a página
         id: publicacao
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Esperar antes de tentar de novo
+        if: steps.publicacao.outcome == 'failure'
+        run: sleep 30
+
+      - name: Publicar a página (segunda tentativa)
+        id: segunda
+        if: steps.publicacao.outcome == 'failure'
         uses: actions/deploy-pages@v5
