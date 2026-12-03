@@ -32,7 +32,7 @@ São duas saídas, publicadas pelo GitHub Pages:
    minuto; a página de status também.
 
 Cada publicação vira um commit em `site/`, então o histórico mostra quem publicou o quê e quando.
-Quem clicou em "Entendi" num aviso volta a vê-lo quando um aviso **novo** é publicado.
+A faixa **não tem botão de fechar**: ela fica para todo mundo até alguém rodar o `remover` ou até passar o prazo em horas. Publicar um aviso novo **substitui** o anterior.
 
 ### Mensagens prontas
 
