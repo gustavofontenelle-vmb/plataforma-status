@@ -1,9 +1,9 @@
 {
   "ativo": true,
-  "id": "20261203T164838Z-47154966257",
+  "id": "20261203T165431Z-47156157999",
   "tipo": "manutencao",
   "titulo": "Teste",
   "mensagem": "Teste do aviso do sistema, pode ignorar.",
-  "publicado_em": "2026-12-03T16:48:38Z",
-  "expira_em": "2026-12-03T17:48:38Z"
+  "publicado_em": "2026-12-03T16:54:31Z",
+  "expira_em": "2026-12-03T17:54:31Z"
 }
