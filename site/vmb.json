@@ -1,4 +1,9 @@
 {
-  "ativo": false,
-  "atualizado_em": "2026-12-03T17:03:55Z"
+  "ativo": true,
+  "id": "20261203T173034Z-47163138490",
+  "tipo": "instabilidade",
+  "titulo": "Teste",
+  "mensagem": "Teste do aviso do sistema, pode ignorar.",
+  "publicado_em": "2026-12-03T17:30:34Z",
+  "expira_em": "2026-12-03T18:30:34Z"
 }
